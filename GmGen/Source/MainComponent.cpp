@@ -1,0 +1,106 @@
+#include "MainComponent.h"
+#include "Midi.h"
+
+//==============================================================================
+MainComponent::MainComponent()
+    :midi(nullptr)
+{
+    setSize (800, 600);
+
+    addAndMakeVisible(menuBar);
+}
+
+MainComponent::~MainComponent()
+{
+}
+
+//==============================================================================
+void MainComponent::paint (juce::Graphics& g)
+{
+    // (Our component is opaque, so we must completely fill the background with a solid colour)
+    g.fillAll (getLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId));
+}
+
+void MainComponent::resized()
+{
+    // This is called when the MainComponent is resized.
+    // If you add any child components, this is where you should
+    // update their positions.
+
+    auto area = getLocalBounds();
+
+    int menuBarHeight = 24;
+    menuBar.setBounds(area.removeFromTop(menuBarHeight));
+}
+
+juce::StringArray MainComponent::getMenuBarNames()
+{
+    return {"File", "Edit"};
+}
+
+juce::PopupMenu MainComponent::getMenuForIndex(int menuIndex, const juce::String& menuName)
+{
+    juce::PopupMenu menu;
+
+    switch (menuIndex)
+    {
+    case 0:
+        menu.addItem(openMIDI, "Open MIDI");
+        menu.addItem(saveGm, "Save");
+        break;
+
+    case 1:
+        menu.addItem(deleteTrack, "Delete Selected Track");
+        break;
+    }
+
+    return menu;
+}
+
+void MainComponent::menuItemSelected(int menuItemID, int topLevelMenuIndex)
+{
+    switch (menuItemID)
+    {
+    case openMIDI:
+        openMidi();
+        break;
+    case saveGm:
+        break;
+    case deleteTrack:
+        break;
+    }
+}
+
+void MainComponent::openMidi()
+{
+    chooser = std::make_unique<juce::FileChooser>("Choose directory to save sound set", juce::File{}, "*.midi;*.mid");
+    chooser->launchAsync(juce::FileBrowserComponent::openMode, 
+        [this](const juce::FileChooser& fc) 
+        {
+            juce::File file = fc.getResult();
+            std::vector<char>& data = readFile(file);
+
+            if (midi) delete midi;
+            midi = new Midi();
+
+            midi->load(data);
+        });
+}
+
+std::vector<char>& MainComponent::readFile(juce::File& file)
+{
+    juce::FileInputStream fistream(file);
+
+    if (!file.existsAsFile()) throw std::runtime_error("File does not exist");
+
+    juce::MemoryBlock memoryBlock;
+
+    if (!file.loadFileAsData(memoryBlock)) throw std::runtime_error("Failed to load file as data");
+
+
+    auto size = memoryBlock.getSize();
+    std::vector<char>* fileData =
+        new std::vector<char>(static_cast<const char*>(memoryBlock.getData()), static_cast<const char*>(memoryBlock.getData()) + size);
+
+    return *fileData;
+}
