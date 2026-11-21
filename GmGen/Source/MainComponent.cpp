@@ -78,7 +78,7 @@ void MainComponent::openMidi()
         [this](const juce::FileChooser& fc) 
         {
             juce::File file = fc.getResult();
-            std::vector<char>& data = readFile(file);
+            std::vector<uint8_t>& data = static_cast<std::vector<uint8_t>>(readFile(file));
 
             if (midi) delete midi;
             midi = new Midi();
@@ -87,7 +87,7 @@ void MainComponent::openMidi()
         });
 }
 
-std::vector<char>& MainComponent::readFile(juce::File& file)
+std::vector<uint8_t>& MainComponent::readFile(juce::File& file)
 {
     juce::FileInputStream fistream(file);
 
@@ -99,8 +99,8 @@ std::vector<char>& MainComponent::readFile(juce::File& file)
 
 
     auto size = memoryBlock.getSize();
-    std::vector<char>* fileData =
-        new std::vector<char>(static_cast<const char*>(memoryBlock.getData()), static_cast<const char*>(memoryBlock.getData()) + size);
+    std::vector<uint8_t>* fileData =
+        new std::vector<uint8_t>(static_cast<uint8_t*>(memoryBlock.getData()), static_cast<uint8_t*>(memoryBlock.getData()) + size);
 
     return *fileData;
 }

@@ -28,7 +28,7 @@ public:
 
     void openMidi();
 
-    std::vector<char>& readFile(juce::File& file);
+    std::vector<uint8_t>& readFile(juce::File& file);
 
 private:
     enum MenuItemId
