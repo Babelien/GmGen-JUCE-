@@ -1,17 +1,22 @@
 #include "MainComponent.h"
 #include "Midi.h"
+#include "MidiTrackTable.h"
 
 //==============================================================================
 MainComponent::MainComponent()
     :midi(nullptr)
+    ,table(new MidiTrackTable())
 {
     setSize (800, 600);
 
     addAndMakeVisible(menuBar);
+
+    addAndMakeVisible(table);
 }
 
 MainComponent::~MainComponent()
 {
+    delete table;
 }
 
 //==============================================================================
@@ -31,6 +36,8 @@ void MainComponent::resized()
 
     int menuBarHeight = 24;
     menuBar.setBounds(area.removeFromTop(menuBarHeight));
+
+    table->setBounds(area);
 }
 
 juce::StringArray MainComponent::getMenuBarNames()

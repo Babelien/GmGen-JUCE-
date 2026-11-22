@@ -4,6 +4,10 @@
               addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1">
   <MAINGROUP id="SmLTlV" name="GmGen">
     <GROUP id="{2B9C040C-3DC2-7D10-3F09-BDD8929EEDE5}" name="Source">
+      <FILE id="o1Zxqi" name="MidiTrackTable.cpp" compile="1" resource="0"
+            file="Source/MidiTrackTable.cpp"/>
+      <FILE id="npddXn" name="MidiTrackTable.h" compile="0" resource="0"
+            file="Source/MidiTrackTable.h"/>
       <FILE id="nGf3Ob" name="Midi.cpp" compile="1" resource="0" file="Source/Midi.cpp"/>
       <FILE id="oWoFdJ" name="Midi.h" compile="0" resource="0" file="Source/Midi.h"/>
       <FILE id="DUnEAe" name="Main.cpp" compile="1" resource="0" file="Source/Main.cpp"/>

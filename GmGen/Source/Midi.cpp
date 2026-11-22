@@ -6,7 +6,7 @@ int variableLengthToInt(uint8_t* arr, size_t size);
 int readVariableLength(BufferReader<uint8_t>& br);
 
 Midi::Midi()
-    :header(new Header())
+    :_header(new Header())
 {}
 
 bool Midi::load(std::vector<uint8_t>& data)
@@ -15,13 +15,13 @@ bool Midi::load(std::vector<uint8_t>& data)
 
     BufferReader<uint8_t> br(data.data(), data.size());
 
-    br.read(header->MThd, sizeof(header->MThd));
-    br.read(header->dataSize, sizeof(header->dataSize));
-    br.read(header->format, sizeof(header->format));
-    br.read(header->numTrack, sizeof(header->numTrack));
-    br.read(header->timeUnit, sizeof(header->timeUnit));
+    br.read(_header->MThd, sizeof(_header->MThd));
+    br.read(_header->dataSize, sizeof(_header->dataSize));
+    br.read(_header->format, sizeof(_header->format));
+    br.read(_header->numTrack, sizeof(_header->numTrack));
+    br.read(_header->timeUnit, sizeof(_header->timeUnit));
 
-    for (int trackNumber = 0; trackNumber < arrToInt(header->numTrack, sizeof(header->numTrack)); ++trackNumber)
+    for (int trackNumber = 0; trackNumber < arrToInt(_header->numTrack, sizeof(_header->numTrack)); ++trackNumber)
     {
         Track* track = new Track();
         br.read(track->MTrk, sizeof(track->MTrk));
@@ -121,7 +121,7 @@ bool Midi::load(std::vector<uint8_t>& data)
 
         }
         
-        tracks.emplace_back(track);
+        _tracks.emplace_back(track);
     }
 
     return false;

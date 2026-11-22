@@ -2,6 +2,7 @@
 
 #include <vector>
 #include <string>
+#include <cstdint>
 
 class TrackData;
 class MidiEvent;
@@ -35,10 +36,10 @@ public:
     ~Midi() {}
 
     bool load(std::vector<uint8_t>& data);
-	std::vector<Track*>& getTracks() { return tracks; }
+	std::vector<Track*>& getTracks() { return _tracks; }
 private:
-	Header* header;
-	std::vector<Track*> tracks;
+	Header* _header;
+	std::vector<Track*> _tracks;
 };
 
 template<typename T>
@@ -46,8 +47,8 @@ class BufferReader
 {
 public:
 	BufferReader(T* data, size_t size)
-		:data(data)
-		,size(size)
+		:_data(data)
+		,_size(size)
 	{
 
 	}
@@ -55,44 +56,44 @@ public:
 	T* read(size_t numByte)
 	{
 		T* dst = new T[numByte];
-		memcpy(dst, data + pos, numByte);
-		pos += numByte;
+		memcpy(dst, _data + _pos, numByte);
+		_pos += numByte;
 
 		return dst;
 	}
 
 	void read(T* dst, size_t numByte)
 	{
-		memcpy(dst, data + pos, numByte);
-		pos += numByte;
+		memcpy(dst, _data + _pos, numByte);
+		_pos += numByte;
 	}
 
 private:
-	size_t pos = 0;
-	T* data;
-	size_t size;
+	size_t _pos = 0;
+	T* _data;
+	size_t _size;
 };
 
 
 class TrackData
 {
 public:
-	TrackData(std::vector<uint8_t>& deltaTimeArr, uint8_t firstByte) : deltaTimeArr(deltaTimeArr), firstByte(firstByte) {};
+	TrackData(std::vector<uint8_t>& deltaTimeArr, uint8_t firstByte) : _deltaTimeArr(deltaTimeArr), _firstByte(firstByte) {};
 
 	virtual std::vector<uint8_t>& exportDataToWriteFile() = 0;
 
-	uint8_t getFirstByte() const { return firstByte; }
+	uint8_t getFirstByte() const { return _firstByte; }
 	void setData(uint8_t* arr, size_t size)
 	{
-		data.resize(size);
-		memcpy(data.data(), arr, size);
+		_data.resize(size);
+		memcpy(_data.data(), arr, size);
 	}
-	std::vector<uint8_t>& getData() { return data; }
+	std::vector<uint8_t>& getData() { return _data; }
 
 protected:
-	std::vector<uint8_t>& deltaTimeArr;
-	uint8_t firstByte = 0;
-	std::vector<uint8_t> data;
+	std::vector<uint8_t>& _deltaTimeArr;
+	uint8_t _firstByte = 0;
+	std::vector<uint8_t> _data;
 };
 
 class MidiEvent : public TrackData
@@ -102,12 +103,12 @@ public:
 
 	std::vector<uint8_t>& exportDataToWriteFile()
 	{
-		size_t size = deltaTimeArr.size() + sizeof(firstByte) + data.size();
+		size_t size = _deltaTimeArr.size() + sizeof(_firstByte) + _data.size();
 		std::vector<uint8_t>* res = new std::vector<uint8_t>();
 		res->reserve(size);
-		res->insert(res->end(), deltaTimeArr.begin(), deltaTimeArr.end());
-		res->emplace_back(firstByte);
-		res->insert(res->end(), data.begin(), data.end());
+		res->insert(res->end(), _deltaTimeArr.begin(), _deltaTimeArr.end());
+		res->emplace_back(_firstByte);
+		res->insert(res->end(), _data.begin(), _data.end());
 
 		return *res;
 	};
@@ -121,27 +122,27 @@ public:
 	MetaEvent(std::vector<uint8_t>& deltaTimeArr, uint8_t firstByte) : TrackData(deltaTimeArr, firstByte) {};
 	std::vector<uint8_t>& exportDataToWriteFile() 
 	{
-		size_t size = deltaTimeArr.size() + sizeof(firstByte) + sizeof(eventType) + dataSize.size() + data.size();
+		size_t size = _deltaTimeArr.size() + sizeof(_firstByte) + sizeof(_eventType) + _dataSize.size() + _data.size();
 		std::vector<uint8_t>* res = new std::vector<uint8_t>();
 		res->reserve(size);
-		res->insert(res->end(), deltaTimeArr.begin(), deltaTimeArr.end());
-		res->emplace_back(firstByte);
-		res->emplace_back(eventType);
-		res->insert(res->end(), dataSize.begin(), dataSize.end());
-		res->insert(res->end(), data.begin(), data.end());
+		res->insert(res->end(), _deltaTimeArr.begin(), _deltaTimeArr.end());
+		res->emplace_back(_firstByte);
+		res->emplace_back(_eventType);
+		res->insert(res->end(), _dataSize.begin(), _dataSize.end());
+		res->insert(res->end(), _data.begin(), _data.end());
 
 		return *res;
 	};
-	void setEventType(uint8_t eventType) { this->eventType = eventType; }
+	void setEventType(uint8_t eventType) { this->_eventType = eventType; }
 	void setDataSize(uint8_t* variableLengthArr, size_t size)
 	{
-		dataSize.resize(size);
-		memcpy(dataSize.data(), variableLengthArr, size);
+		_dataSize.resize(size);
+		memcpy(_dataSize.data(), variableLengthArr, size);
 	}
 
 private:
-    uint8_t eventType = 0;
-	std::vector<uint8_t> dataSize;
+    uint8_t _eventType = 0;
+	std::vector<uint8_t> _dataSize;
 };
 
 class SysExMessage : public TrackData
@@ -150,22 +151,22 @@ public:
 	SysExMessage(std::vector<uint8_t>& deltaTimeArr, uint8_t firstByte) : TrackData(deltaTimeArr, firstByte) {};
 	std::vector<uint8_t>& exportDataToWriteFile()
 	{
-		size_t size = deltaTimeArr.size() + sizeof(firstByte) + dataSize.size() + data.size();
+		size_t size = _deltaTimeArr.size() + sizeof(_firstByte) + _dataSize.size() + _data.size();
 		std::vector<uint8_t>* res = new std::vector<uint8_t>();
 		res->reserve(size);
-		res->insert(res->end(), deltaTimeArr.begin(), deltaTimeArr.end());
-		res->emplace_back(firstByte);
-		res->insert(res->end(), dataSize.begin(), dataSize.end());
-		res->insert(res->end(), data.begin(), data.end());
+		res->insert(res->end(), _deltaTimeArr.begin(), _deltaTimeArr.end());
+		res->emplace_back(_firstByte);
+		res->insert(res->end(), _dataSize.begin(), _dataSize.end());
+		res->insert(res->end(), _data.begin(), _data.end());
 
 		return *res;
 	};
 
 	void setDataSize(uint8_t* variableLengthArr, size_t size)
 	{
-		dataSize.resize(size);
-		memcpy(dataSize.data(), variableLengthArr, size);
+		_dataSize.resize(size);
+		memcpy(_dataSize.data(), variableLengthArr, size);
 	}
 private:
-	std::vector<uint8_t> dataSize;
+	std::vector<uint8_t> _dataSize;
 };
