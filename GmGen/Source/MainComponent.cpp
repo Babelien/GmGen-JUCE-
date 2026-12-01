@@ -5,7 +5,7 @@
 //==============================================================================
 MainComponent::MainComponent()
     :midi(nullptr)
-    ,table(new MidiTrackTable())
+    ,table(new MidiTrackTable(midi))
 {
     setSize (800, 600);
 
@@ -17,6 +17,8 @@ MainComponent::MainComponent()
 MainComponent::~MainComponent()
 {
     delete table;
+
+    delete midi;
 }
 
 //==============================================================================
@@ -28,10 +30,6 @@ void MainComponent::paint (juce::Graphics& g)
 
 void MainComponent::resized()
 {
-    // This is called when the MainComponent is resized.
-    // If you add any child components, this is where you should
-    // update their positions.
-
     auto area = getLocalBounds();
 
     int menuBarHeight = 24;
@@ -52,8 +50,8 @@ juce::PopupMenu MainComponent::getMenuForIndex(int menuIndex, const juce::String
     switch (menuIndex)
     {
     case 0:
-        menu.addItem(openMIDI, "Open MIDI");
-        menu.addItem(saveGm, "Save");
+        menu.addItem(open, "Open MIDI");
+        menu.addItem(save, "Save");
         break;
 
     case 1:
@@ -68,12 +66,14 @@ void MainComponent::menuItemSelected(int menuItemID, int topLevelMenuIndex)
 {
     switch (menuItemID)
     {
-    case openMIDI:
+    case open:
         openMidi();
         break;
-    case saveGm:
+    case save:
+        saveMidi();
         break;
     case deleteTrack:
+        onClickDeleteTrack();
         break;
     }
 }
@@ -90,8 +90,39 @@ void MainComponent::openMidi()
             if (midi) delete midi;
             midi = new Midi();
 
-            midi->load(data);
+            midi->loadFromBuffer(data);
+
+            table->getTableListBox().updateContent();
         });
+}
+
+void MainComponent::saveMidi()
+{
+    chooser = std::make_unique<juce::FileChooser>("Select Directory To Save MIDI", juce::File{}, "*.mid");
+    chooser->launchAsync(juce::FileBrowserComponent::saveMode,
+        [this] (const juce::FileChooser& fc) 
+        {
+            juce::File file = fc.getResult();
+            file.replaceWithData(nullptr, 0);
+
+            juce::FileOutputStream fostream(file);
+            if (fostream.failedToOpen())
+            {
+                juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon, "Error", "Failed to open file for writing.");
+                return;
+            }
+
+            // Create Edited MIDI Buffer
+            std::vector<uint8_t>& buffer = midi->exportDataToWriteFile();
+
+            fostream.write(buffer.data(), buffer.size());
+        }
+    );
+}
+
+void MainComponent::onClickDeleteTrack()
+{
+    table->deleteSelectedTrack();
 }
 
 std::vector<uint8_t>& MainComponent::readFile(juce::File& file)

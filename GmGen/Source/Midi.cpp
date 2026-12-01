@@ -1,6 +1,7 @@
 #include "Midi.h"
 
-int arrToInt(uint8_t* arr, size_t size);
+void makeBigEndian(int n, uint8_t* arr, size_t size);
+int bigEndianToInt(uint8_t* arr, size_t size);
 std::vector<uint8_t>& snipVariableLength(BufferReader<uint8_t>& br);
 int variableLengthToInt(uint8_t* arr, size_t size);
 int readVariableLength(BufferReader<uint8_t>& br);
@@ -9,7 +10,17 @@ Midi::Midi()
     :_header(new Header())
 {}
 
-bool Midi::load(std::vector<uint8_t>& data)
+Midi::~Midi()
+{
+    delete _header;
+
+    for (const auto& track : _tracks)
+    {
+        delete track;
+    }
+}
+
+bool Midi::loadFromBuffer(std::vector<uint8_t>& data)
 {
     if (data.size() <= 0) return false;
 
@@ -21,11 +32,14 @@ bool Midi::load(std::vector<uint8_t>& data)
     br.read(_header->numTrack, sizeof(_header->numTrack));
     br.read(_header->timeUnit, sizeof(_header->timeUnit));
 
-    for (int trackNumber = 0; trackNumber < arrToInt(_header->numTrack, sizeof(_header->numTrack)); ++trackNumber)
+    for (int trackNumber = 0; trackNumber < bigEndianToInt(_header->numTrack, sizeof(_header->numTrack)); ++trackNumber)
     {
         Track* track = new Track();
         br.read(track->MTrk, sizeof(track->MTrk));
         br.read(track->dataSize, sizeof(track->dataSize));
+
+        // If it is a conductor track, set flag
+        if (trackNumber == 0) track->isInstrumentTrack = false;
 
         while (true)
         {
@@ -93,16 +107,13 @@ bool Midi::load(std::vector<uint8_t>& data)
 
                 track->data.emplace_back(message);
             }
-            else if (firstByte == 0xFF)
+            else if (firstByte == 0xFF) // Meta Data
             {
                 uint8_t eventType;
                 br.read(&eventType, 1);
 
                 std::vector<uint8_t>& variableLengthArr = snipVariableLength(br);
                 int dataLength = variableLengthToInt(variableLengthArr.data(), variableLengthArr.size());
-
-                if (eventType == 0x2F) break; // Track End
-
                 uint8_t* data = new uint8_t[dataLength];
                 br.read(data, dataLength);
 
@@ -117,6 +128,7 @@ bool Midi::load(std::vector<uint8_t>& data)
                 {
                     track->trackName = std::string(reinterpret_cast<const char*>(data), dataLength);
                 }
+                else if (eventType == 0x2F) break; // Track End
             }
 
         }
@@ -127,12 +139,51 @@ bool Midi::load(std::vector<uint8_t>& data)
     return false;
 }
 
-int arrToInt(uint8_t* arr, size_t size)
+std::vector<uint8_t>& Midi::exportDataToWriteFile()
+{
+    BufferCreater<uint8_t> bc;
+
+    // Create Header Data
+    rebuildHeaderInfo();
+    auto& headerData = _header->exportDataToWriteFile();
+    bc.addToBuffer(headerData.data(), headerData.size());
+
+    // Set Channel for Track
+    for (int i = 1, ch = 0; i < _tracks.size(); ++i, ++ch)
+    {
+        if (_tracks[i]->instrumentNumber == 128)
+        {
+            _tracks[i]->setChannel(9);
+            if (ch != 9) --ch;
+        }
+        else
+        {
+            ch == 9 ? _tracks[i]->setChannel(++ch) : _tracks[i]->setChannel(ch);
+        }
+    }
+
+    // Create Track Data
+    for (auto& track : _tracks)
+    {
+        auto& trackData = track->exportDataToWriteFile();
+        bc.addToBuffer(trackData.data(), trackData.size());
+    }
+
+    return bc.getBuffer();
+}
+
+void Midi::rebuildHeaderInfo()
+{
+	size_t trackNum = _tracks.size();
+    makeBigEndian(trackNum, _header->numTrack, sizeof(_header->numTrack));
+}
+
+int bigEndianToInt(uint8_t* arr, size_t size)
 {
     int sum = 0;
     for (int i = 0; i < size; ++i)
     {
-        sum += arr[size - 1 - i] * pow(256, i);
+        sum += arr[size - 1 - i] << (8 * i);
     }
 
     return sum;
@@ -157,7 +208,7 @@ int variableLengthToInt(uint8_t* arr, size_t size)
     int sum = 0;
     for (int i = 0; i < size; ++i)
     {
-        sum += arr[size - 1 - i] * pow(pow(2, 7), i);
+        sum += arr[size - 1 - i] << (7 * i);
     }
 
     return sum;
@@ -173,11 +224,104 @@ int readVariableLength(BufferReader<uint8_t>& br)
     }
     arr.emplace_back(readData);
 
-    int sum = 0;
-    for (int i = 0; i < arr.size(); ++i)
+    return variableLengthToInt(arr.data(), arr.size());
+}
+
+void makeBigEndian(int n, uint8_t* arr, size_t size)
+{
+	for (int i = 0; i < size; ++i)
+	{
+		arr[i] = static_cast<uint8_t>(n >> (8 * (size - 1 - i)));
+	}
+}
+
+void Track::embedNewInstrumentToData()
+{
+    // Delete Old Instrument
+    for (auto d = data.begin(); d != data.end(); ++d)
     {
-        sum += arr[arr.size() - 1 - i] * pow(pow(2, 7), i);
+        if (((*d)->getFirstByte() & 0b11110000) == 0xC0)
+        {
+            d = data.erase(d);
+        }
     }
 
-    return sum;
+    // Add New Instrument At First Of Data
+	if (getChannel() == 9 || !isInstrumentTrack) return; // Drum Channel or Conductor Track
+
+    auto* deltaTime = new std::vector<uint8_t>();
+    deltaTime->emplace_back(0);
+
+    auto* programChange = new MidiEvent(*deltaTime, 0xC0 + getChannel());
+    programChange->setData(&instrumentNumber, 1);
+
+    data.insert(data.begin(), programChange);
+}
+
+uint8_t Track::getChannel()
+{
+    uint8_t ch = 0;
+    for (const auto& trackData : data)
+    {
+        if (typeid(*trackData).name() == typeid(MidiEvent).name())
+        {
+            ch = trackData->getFirstByte() & 0b00001111;
+            break;
+        }
+    }
+
+    return ch;
+}
+
+void Track::setChannel(uint8_t newCh)
+{
+    for (auto& trackData : data)
+    {
+        if (typeid(*trackData).name() == typeid(MidiEvent).name())
+        {
+            uint8_t newFirstByte = (trackData->getFirstByte() & 0b11110000) + newCh;
+            trackData->setFirstByte(newFirstByte);
+        }
+    }
+}
+
+void Track::updateDataSize()
+{
+    int totalSize = 0;
+    for (auto& td : data)
+    {
+        totalSize += td->getTotalSize();
+    }
+
+    makeBigEndian(totalSize, dataSize, sizeof(dataSize));
+}
+
+std::vector<uint8_t>& Track::exportDataToWriteFile()
+{
+    BufferCreater<uint8_t>bc;
+    bc.addToBuffer(MTrk, sizeof(MTrk));
+
+    embedNewInstrumentToData();
+    updateDataSize();
+    bc.addToBuffer(dataSize, sizeof(dataSize));
+
+    for (auto& d : data)
+    {
+        auto& exportedData = d->exportDataToWriteFile();
+        bc.addToBuffer(exportedData.data(), exportedData.size());
+    }
+
+    return bc.getBuffer();
+}
+
+std::vector<uint8_t>& Header::exportDataToWriteFile()
+{
+    BufferCreater<uint8_t>bc;
+    bc.addToBuffer(MThd, sizeof(MThd));
+    bc.addToBuffer(dataSize, sizeof(dataSize));
+    bc.addToBuffer(format, sizeof(format));
+    bc.addToBuffer(numTrack, sizeof(numTrack));
+    bc.addToBuffer(timeUnit, sizeof(timeUnit));
+
+    return bc.getBuffer();
 }

@@ -2,11 +2,7 @@
 
 #include <JuceHeader.h>
 #include <vector>
-//==============================================================================
-/*
-    This component lives inside our window, and this is where you should put all
-    your controls and content.
-*/
+
 class MainComponent  : public juce::Component
     , public juce::MenuBarModel
 {
@@ -28,13 +24,17 @@ public:
 
     void openMidi();
 
+    void saveMidi();
+
+	void onClickDeleteTrack();
+
     std::vector<uint8_t>& readFile(juce::File& file);
 
 private:
     enum MenuItemId
     {
-        openMIDI = 1,
-        saveGm,
+        open = 1,
+        save,
         deleteTrack
     };
 
