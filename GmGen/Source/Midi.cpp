@@ -5,6 +5,7 @@ int bigEndianToInt(uint8_t* arr, size_t size);
 std::vector<uint8_t>& snipVariableLength(BufferReader<uint8_t>& br);
 int variableLengthToInt(uint8_t* arr, size_t size);
 int readVariableLength(BufferReader<uint8_t>& br);
+std::vector<uint8_t>& makeVariableLength(int n);
 
 Midi::Midi()
     :_header(new Header())
@@ -227,6 +228,23 @@ int readVariableLength(BufferReader<uint8_t>& br)
     return variableLengthToInt(arr.data(), arr.size());
 }
 
+std::vector<uint8_t>& makeVariableLength(int n)
+{
+    int size = 1;
+    while (0 < n >> (7 * size)) { ++size; }
+
+    std::vector<uint8_t>* var = new std::vector<uint8_t>();
+    var->resize(size);
+
+    for (int i = 0; i < size; ++i)
+    {
+        uint8_t topBit = i == size - 1 ? 0 : 0b10000000;
+        (*var)[i] = topBit + static_cast<uint8_t>(n >> (7 * (size - 1 - i)));
+    }
+
+    return *var;
+}
+
 void makeBigEndian(int n, uint8_t* arr, size_t size)
 {
 	for (int i = 0; i < size; ++i)
@@ -256,6 +274,34 @@ void Track::embedNewInstrumentToData()
     programChange->setData(&instrumentNumber, 1);
 
     data.insert(data.begin(), programChange);
+}
+
+void Track::embedNewTrackNameToData()
+{
+    // Delete Old TrackName
+    for (auto d = data.begin(); d != data.end(); ++d)
+    {
+        if ((*d)->getFirstByte() == 0xFF && static_cast<MetaEvent*>(*d)->getEventType() == 0x03)
+        {
+            d = data.erase(d);
+        }
+    }
+
+    // Add New TrackName At First Of Data
+
+    auto* deltaTime = new std::vector<uint8_t>();
+    deltaTime->emplace_back(0);
+
+    uint8_t* arr = reinterpret_cast<uint8_t*>(trackName.data());
+    size_t dataSize = trackName.size();
+    auto& variabledDataSize = makeVariableLength(dataSize);
+
+    auto* event = new MetaEvent(*deltaTime, 0xFF);
+    event->setEventType(0x03);
+    event->setDataSize(variabledDataSize.data(), variabledDataSize.size());
+    event->setData(arr, dataSize);
+
+    data.insert(data.begin(), event);
 }
 
 uint8_t Track::getChannel()
@@ -301,6 +347,7 @@ std::vector<uint8_t>& Track::exportDataToWriteFile()
     BufferCreater<uint8_t>bc;
     bc.addToBuffer(MTrk, sizeof(MTrk));
 
+    embedNewTrackNameToData();
     embedNewInstrumentToData();
     updateDataSize();
     bc.addToBuffer(dataSize, sizeof(dataSize));

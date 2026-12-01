@@ -51,11 +51,12 @@ juce::PopupMenu MainComponent::getMenuForIndex(int menuIndex, const juce::String
     {
     case 0:
         menu.addItem(open, "Open MIDI");
-        menu.addItem(save, "Save");
+        midi ? menu.addItem(save, "Save", true) : menu.addItem(save, "Save", false);
         break;
 
     case 1:
-        menu.addItem(deleteTrack, "Delete Selected Track");
+        midi ? menu.addItem(deleteTrack, "Delete Selected Track", true) :  
+            menu.addItem(deleteTrack, "Delete Selected Track", false);
         break;
     }
 

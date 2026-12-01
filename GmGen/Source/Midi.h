@@ -108,6 +108,7 @@ struct Track
 	bool isInstrumentTrack = true;
 
 	void embedNewInstrumentToData();
+	void embedNewTrackNameToData();
 	uint8_t getChannel();
 	void setChannel(uint8_t newCh);
 	void updateDataSize();
@@ -188,6 +189,7 @@ public:
 		return bc.getBuffer();
 	};
 	void setEventType(uint8_t eventType) { this->_eventType = eventType; }
+	uint8_t getEventType() { return _eventType; }
 	void setDataSize(uint8_t* variableLengthArr, size_t size)
 	{
 		_dataSize.resize(size);
